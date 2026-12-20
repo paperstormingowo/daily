@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日刷題挑戰</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root{
+    --bg:#1d2b1f; --panel:#2c3e2d; --panel2:#36492f; --ink:#f2f5e9; --muted:#b9c7a8;
+    --accent:#7ac74f; --accent2:#4caf50; --gold:#f7c948; --diamond:#5ee7e0;
+    --iron:#d8d8d8; --netherite:#5a4a52; --danger:#e57373; --line:#4a5d3a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:16px 16px 8px;text-align:center}
+  header h1{margin:0;font-size:26px;letter-spacing:2px;text-shadow:2px 2px 0 #000}
+  header .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  main{max-width:760px;margin:0 auto;padding:8px 14px 90px}
+  .card{background:var(--panel);border:3px solid #141f15;box-shadow:inset 0 0 0 2px var(--line);border-radius:6px;padding:16px;margin:14px 0}
+  .card h2{margin:0 0 10px;font-size:18px}
+  .barwrap{background:#141f15;border:2px solid #000;height:26px;border-radius:4px;overflow:hidden;position:relative}
+  .bar{height:100%;background:repeating-linear-gradient(90deg,var(--accent) 0 14px,var(--accent2) 14px 28px);width:0%;transition:width .8s ease}
+  .barwrap span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;text-shadow:1px 1px 0 #000;font-size:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .stat{flex:1;min-width:100px;background:var(--panel2);border:2px solid #141f15;border-radius:6px;padding:10px;text-align:center}
+  .stat b{font-size:22px;display:block}
+  .stat small{color:var(--muted)}
+  .days{display:flex;gap:6px;margin-top:12px}
+  .day{flex:1;text-align:center;padding:8px 0;border:2px solid #141f15;border-radius:6px;background:#22301f;color:var(--muted);font-size:13px}
+  .day.done{background:var(--accent2);color:#fff;font-weight:700}
+  .day.today{outline:3px solid var(--gold)}
+  .day.missed{background:#4a2c2c;color:#e8b4b4}
+  .day.shielded{background:#3d4a6b;color:#cfe0ff}
+  label{font-size:14px;color:var(--muted);display:block;margin:12px 0 6px}
+  select,input[type=number]{width:100%;padding:11px;border-radius:6px;border:2px solid #141f15;background:#f7f9ef;color:#222;font-size:16px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{padding:10px 16px;border:2px solid #141f15;border-radius:6px;background:var(--panel2);color:var(--ink);font-size:16px;cursor:pointer}
+  .chip.sel{background:var(--accent);color:#10240c;font-weight:700}
+  .drop{margin-top:14px;border:3px dashed #8aa873;border-radius:10px;background:#f4f6f0;color:#555;text-align:center;padding:34px 16px;cursor:pointer;transition:background .2s}
+  .drop.over{background:#e2efd4}
+  .drop .plus{width:64px;height:64px;margin:0 auto 12px;background:#9e9e9e;border-radius:10px;position:relative;box-shadow:-8px 8px 0 #c9c9c9}
+  .drop .plus::before,.drop .plus::after{content:"";position:absolute;background:#fff;left:50%;top:50%}
+  .drop .plus::before{width:34px;height:10px;transform:translate(-50%,-50%)}
+  .drop .plus::after{width:10px;height:34px;transform:translate(-50%,-50%)}
+  .drop p{margin:4px 0;font-size:15px}
+  .drop .pick{display:inline-block;margin-top:10px;background:#1ba7b5;color:#fff;padding:9px 26px;border-radius:4px;font-weight:700}
+  #preview{max-width:100%;max-height:320px;border-radius:6px;margin-top:12px;display:none}
+  .detected{display:none;margin-top:14px;background:#22301f;border:2px solid var(--line);border-radius:6px;padding:12px;font-size:17px}
+  .detected b{color:var(--gold)}
+  .fallback{display:none;gap:10px;margin-top:10px}
+  .fallback>div{flex:1}
+  button.primary{width:100%;margin-top:16px;padding:15px;font-size:18px;font-weight:700;background:var(--accent);color:#10240c;border:3px solid #141f15;border-radius:6px;cursor:pointer;box-shadow:0 4px 0 #141f15}
+  button.primary:disabled{opacity:.45;cursor:not-allowed}
+  button.shield{width:100%;margin-top:12px;padding:13px;font-size:16px;font-weight:700;background:#3d4a6b;color:#eaf1ff;border:3px solid #141f15;border-radius:6px;cursor:pointer;display:none}
+  button.shield:disabled{opacity:.5}
+  .msg{margin-top:12px;font-size:15px;min-height:22px}
+  .msg.err{color:var(--danger)} .msg.ok{color:var(--accent)}
+  .detail{color:var(--muted);font-size:13px;margin-top:4px}
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#141f15;display:flex;z-index:10}
+  nav.tabs button{flex:1;padding:15px 4px;background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer}
+  nav.tabs button.sel{color:#fff;background:var(--panel2);font-weight:700;box-shadow:inset 0 3px 0 var(--accent)}
+  section.tab{display:none} section.tab.sel{display:block}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .cal .h{text-align:center;color:var(--muted);font-size:13px;padding:4px 0}
+  .cal .c{min-height:64px;background:#22301f;border:2px solid #141f15;border-radius:6px;padding:5px;font-size:12px;color:var(--muted)}
+  .cal .c.today{outline:3px solid var(--gold)}
+  .cal .c.sat{opacity:.45}
+  .cal .c .d{font-weight:700;color:var(--ink);font-size:14px}
+  .dot{display:inline-block;width:14px;height:14px;border-radius:2px;margin-right:3px;vertical-align:middle}
+  .dot.math{background:#3b82c4}.dot.sci{background:#58a447}
+  .bucket{display:flex;gap:10px;flex-wrap:wrap}
+  .item{flex:1;min-width:120px;background:var(--panel2);border:2px solid #141f15;border-radius:6px;padding:14px;text-align:center}
+  .px{width:44px;height:44px;margin:0 auto 8px;border:3px solid #141f15;border-radius:4px;image-rendering:pixelated}
+  .px.iron{background:repeating-conic-gradient(#e8e8e8 0% 25%,#c4c4c4 0% 50%) 0 0/14px 14px}
+  .px.gold{background:repeating-conic-gradient(#ffe082 0% 25%,#f7c948 0% 50%) 0 0/14px 14px}
+  .px.diamond{background:repeating-conic-gradient(#a7fff8 0% 25%,#5ee7e0 0% 50%) 0 0/14px 14px;transform:rotate(45deg) scale(.82)}
+  .px.netherite{background:repeating-conic-gradient(#6d5a63 0% 25%,#463a41 0% 50%) 0 0/14px 14px}
+  .item b{font-size:20px;display:block}.item small{color:var(--muted)}
+  .units{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .unit{border:2px solid #141f15;border-radius:6px;padding:10px;font-size:14px;background:#3a3a3a;color:#ddd}
+  .unit small{display:block;opacity:.85;margin-top:3px}
+  .unit.m0{background:#3a3a3a}.unit.m1{background:#8e3b3b}.unit.m2{background:#b06a2c}
+  .unit.m3{background:#a98f2e}.unit.m4{background:#5d8a3c}.unit.m5{background:#2e7d32;color:#fff}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:12px}
+  .legend i{display:inline-block;width:14px;height:14px;border:2px solid #141f15;border-radius:3px;vertical-align:-2px;margin-right:4px}
+  .particle{position:fixed;width:10px;height:10px;z-index:50;pointer-events:none}
+  #bigfx{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:60;pointer-events:none}
+  #bigfx .box{text-align:center;font-size:30px;font-weight:800;text-shadow:2px 2px 0 #000;animation:pop .6s ease}
+  @keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+
+  .tex{image-rendering:pixelated;vertical-align:middle}
+  .demoBanner{display:none;background:#f7c948;color:#3a2c00;font-weight:800;text-align:center;padding:10px;font-size:16px}
+  .bucketLegend{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:14px;font-size:14px}
+  .bucketLegend .li{display:flex;align-items:center;gap:6px;background:var(--panel2);border:2px solid #141f15;border-radius:6px;padding:6px 10px}
+  .bucketLegend img{width:28px;height:28px;image-rendering:pixelated}
+  .day img.tex{width:20px;height:20px}
+  button.shield img.tex{width:26px;height:26px;margin-right:6px}
+  .mode{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
+  /* 連續火焰 */
+  .streak{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:10px;border:2px solid #141f15;border-radius:6px;background:#22301f;color:var(--muted);font-weight:700}
+  .streak.on{background:linear-gradient(180deg,#3a2410,#2c1a0c);color:#ffd9a0;
+    box-shadow:0 0 18px #ff7b1c66,inset 0 0 14px #ff7b1c33}
+  .streak .flames{display:flex;gap:3px;align-items:flex-end;height:30px}
+  .streak .flame{width:14px;height:24px;position:relative;transform-origin:50% 100%;
+    background:linear-gradient(0deg,#d63c00 0%,#ff7b1c 45%,#ffb52e 75%,#ffe98a 100%);
+    clip-path:polygon(50% 0%,82% 34%,100% 66%,86% 100%,14% 100%,0% 66%,18% 34%);
+    animation:flick .55s ease-in-out infinite alternate}
+  .streak .flame::after{content:"";position:absolute;left:50%;bottom:2px;width:6px;height:11px;
+    transform:translateX(-50%);background:linear-gradient(0deg,#ffb52e,#fff6c9);
+    clip-path:polygon(50% 0%,90% 60%,78% 100%,22% 100%,10% 60%)}
+  .streak .flame.grey{background:#4a5548;animation:none;opacity:.55}
+  .streak .flame.grey::after{background:#5d6b5a}
+  @keyframes flick{from{transform:scaleY(.82) skewX(-4deg)}to{transform:scaleY(1.12) skewX(5deg)}}
+  .streak .ember{position:relative;width:5px;height:5px;background:#ffb52e;align-self:flex-end;
+    animation:rise 1.4s linear infinite;opacity:0}
+  @keyframes rise{0%{transform:translateY(0);opacity:0}25%{opacity:1}100%{transform:translateY(-30px);opacity:0}}
+  /* 月曆藍綠色塊 */
+  .cal .blocks{display:flex;gap:3px;margin-top:7px;height:16px}
+  .cal .blk{flex:1;border:2px solid #141f15;border-radius:3px;background:#2a3a2a}
+  .cal .blk.math{background:#3b82c4}
+  .cal .blk.sci{background:#58a447}
+  .cal .c img.tex{width:18px;height:18px;margin-top:4px}
+  /* Minecraft 箱子物品欄 */
+  .chest{background:#c6c6c6;border:4px solid #000;box-shadow:inset 3px 3px 0 #ffffff,inset -3px -3px 0 #555555;
+    padding:14px 14px 16px;max-width:560px;margin:6px auto 0;color:#3f3f3f}
+  .chestTitle{font-weight:700;font-size:16px;margin:0 0 8px 2px;text-shadow:1px 1px 0 #e8e8e8}
+  .slots{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+  .slot{aspect-ratio:1;background:#8b8b8b;box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #ffffff;
+    position:relative;display:grid;place-items:center}
+  .slot img{width:84%;height:84%;image-rendering:pixelated}
+  .slot .cnt{position:absolute;right:4px;bottom:1px;color:#fff;font-weight:800;
+    font-size:clamp(12px,3.4vw,18px);text-shadow:2px 2px 0 #3f3f3f;line-height:1}
+  .slot.used img{opacity:.22;filter:grayscale(1)}
+  .hotbarSep{height:14px}
+  .bucketLegend .li small{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="demoBanner" id="demoBanner">示範資料（假數據，不會存檔）</div>
+<header>
+  <h1>⛏ 每日刷題挑戰</h1>
+  <div class="sub">週日～週五 · 數學＋自然各 10 題 · 23:59 前上傳</div>
+  <div class="mode" id="modeNote"></div>
+</header>
+<main>
+  <!-- 分頁一 -->
+  <section class="tab sel" id="tab1">
+    <div class="card">
+      <h2>本週進度</h2>
+      <div class="barwrap"><div class="bar" id="weekBar"></div><span id="weekBarText"></span></div>
+      <div class="days" id="weekDays"></div>
+      <div class="streak" id="streakBox"></div>
+      <div class="row" style="margin-top:14px">
+        <div class="stat"><b id="weekPts">0</b><small>本週點數</small></div>
+        <div class="stat"><b id="totalPts">0</b><small>累積點數</small></div>
+        <div class="stat"><b id="attendTxt">0/6</b><small>本週出席</small></div>
+      </div>
+      <div class="detail" id="tierNote"></div>
+      <button class="shield" id="shieldBtn"></button>
+    </div>
+
+    <div class="card">
+      <h2>上傳結果截圖</h2>
+      <label>科目</label>
+      <div class="chips" id="subjectChips"></div>
+      <label>年級</label>
+      <div class="chips" id="gradeChips"></div>
+      <label>學期</label>
+      <div class="chips" id="semesterChips"></div>
+      <label>單元</label>
+      <select id="unitSel"></select>
+
+      <div class="drop" id="drop">
+        <div class="plus"></div>
+        <p>請將檔案拖曳至此</p>
+        <p>或</p>
+        <span class="pick">選擇檔案</span>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+      </div>
+      <img id="preview" alt="截圖預覽">
+      <div class="msg" id="ocrMsg"></div>
+      <div class="detected" id="detected"></div>
+      <div class="fallback" id="fallback">
+        <div><label>分數</label><input type="number" id="fbScore" min="0" max="100" placeholder="0–100"></div>
+        <div><label>作答時間（分鐘）</label><input type="number" id="fbMin" min="0" step="0.1" placeholder="例如 4.5"></div>
+      </div>
+
+      <label>這次主要錯在哪？（選一個）</label>
+      <div class="chips" id="causeChips"></div>
+
+      <button class="primary" id="submitBtn" disabled>確認送出</button>
+      <div class="msg" id="submitMsg"></div>
+      <div class="detail" id="settleDetail"></div>
+    </div>
+  </section>
+
+  <!-- 分頁二 -->
+  <section class="tab" id="tab2">
+    <div class="card">
+      <h2 id="calTitle">本月月曆</h2>
+      <div class="cal" id="calendar"></div>
+      <div class="detail" style="margin-top:10px"><span class="dot math"></span>藍＝數學　<span class="dot sci"></span>綠＝自然（生物／理化／地科）　週六為上課日，不計出席</div>
+    </div>
+    <div class="card">
+      <h2>點數寶箱</h2>
+      <div class="chest">
+        <div class="chestTitle">寶箱</div>
+        <div class="slots" id="chestSlots"></div>
+        <div class="hotbarSep"></div>
+        <div class="slots" id="hotbarSlots"></div>
+      </div>
+      <div class="bucketLegend" id="bucketLegend"></div>
+      <div class="detail" id="bucketNote" style="text-align:center"></div>
+    </div>
+  </section>
+
+  <!-- 分頁三 -->
+  <section class="tab" id="tab3">
+    <div class="card">
+      <h2>單元精熟地圖</h2>
+      <div class="legend">
+        <span><i style="background:#3a3a3a"></i>未練習</span>
+        <span><i style="background:#8e3b3b"></i>&lt;40</span>
+        <span><i style="background:#b06a2c"></i>40–59</span>
+        <span><i style="background:#a98f2e"></i>60–74</span>
+        <span><i style="background:#5d8a3c"></i>75–89</span>
+        <span><i style="background:#2e7d32"></i>90+ 且練滿 3 次</span>
+      </div>
+      <div id="mastery"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="tab1" class="sel">今日挑戰</button>
+  <button data-tab="tab2">月曆與寶箱</button>
+  <button data-tab="tab3">精熟地圖</button>
+</nav>
+<div id="bigfx"><div class="box" id="bigfxBox"></div></div>
+
+<script>
+"use strict";
+/* ================= 設定 =================
+   正式版：把 Supabase 的 anon（publishable）key 填進 anonKey。
+   key 留空時自動改用 localStorage，可直接測試。 */
+const CONFIG = {
+  supabaseUrl: "https://pbdlqyfwbrbtntjvbdif.supabase.co",
+  anonKey: "sb_publishable_jB3b0Y3hUEO4YhTCB1Cb1g_ab3bSR01"
+};
+const DEMO = window.DEMO===true;
+const USE_DB = !DEMO && !!CONFIG.anonKey;
+
+/* ================= 實際章節分組 =================
+   自然：康軒版章名（9上與 tcool 截圖一致）；數學：翰林版章名。
+   生物只有 7 年級、理化 8–9 年級、地科只有 9 年級。 */
+const UNITS = {
+  "數學": {
+    7: { "上": ["第1章 數與數線","第2章 標準分解式與分數運算","第3章 一元一次方程式","第4章 線對稱與三視圖"],
+         "下": ["第1章 二元一次聯立方程式","第2章 直角坐標與二元一次方程式的圖形","第3章 比例","第4章 一元一次不等式","第5章 統計圖表與統計數據"] },
+    8: { "上": ["第1章 乘法公式與多項式","第2章 二次方根與畢氏定理","第3章 因式分解","第4章 一元二次方程式","第5章 統計資料處理"],
+         "下": ["第1章 數列與級數","第2章 幾何圖形","第3章 三角形的基本性質","第4章 平行與四邊形"] },
+    9: { "上": ["第1章 相似形","第2章 圓形","第3章 推理證明與三角形的心"],
+         "下": ["第1章 二次函數","第2章 立體圖形","第3章 統計與機率"] }
+  },
+  "生物": {
+    7: { "上": ["第1章 生命的特性","跨科主題 世界的各種大小樣貌","第2章 養分","第3章 生物的運輸與防禦","第4章 生物的協調作用","第5章 生物的恆定性"],
+         "下": ["第1章 生殖","第2章 遺傳","第3章 地球上的生物","第4章 生態系","第5章 人類與環境","跨科主題 人、植物與環境的共存關係"] }
+  },
+  "理化": {
+    8: { "上": ["第1章 基本測量","第2章 物質的世界","第3章 波動與聲音","第4章 光","第5章 溫度與熱","第6章 探索物質的組成"],
+         "下": ["第1章 化學反應","第2章 氧化與還原","第3章 電解質與酸鹼反應","第4章 反應速率與平衡","第5章 有機化合物","第6章 力與壓力"] },
+    9: { "上": ["第1章 直線運動","第2章 力與運動","第3章 功與能","第4章 基本的靜電現象與電路","跨科主題 能源"],
+         "下": ["第1章 電的應用","第2章 電流與磁現象"] }
+  },
+  "地科": {
+    9: { "上": ["第5章 水與陸地","第6章 板塊運動與地球歷史","第7章 運動中的天體"],
+         "下": ["第3章 千變萬化的天氣","第4章 全球氣候變遷與因應"] }
+  }
+};
+const VALID_GRADES = { "數學":[7,8,9], "生物":[7], "理化":[8,9], "地科":[9] };
+const TEX = {"iron_ingot": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAhElEQVQ4y9WSwQnAIBAEbcpefFmEJViNJdmNYQ82OeVUzCdkYfEgzhhinPtNYowNfQWhpRRpSqkdQbXWrqZkBy0lgJAdxDKYRcJTVxIdgmC8949glIxQzllAFLMpoMSCWL33FtDID7gC8QygwPoWKLFeV0MdOF4lJVhDCHto9hMdQZ/nAqzufev6TWmcAAAAAElFTkSuQmCC", "gold_ingot": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAG1BMVEUAAAD//////eD99V/61krpsRXclhOyZBF1KALSidGuAAAAAXRSTlMAQObYZgAAAFpJREFUeNpjwAHKIRR7uUsBmFtsbGwO4jobGxubNDAUGYOAkgVDibKxsZGSmQdDiZGxknJYGpBhImSalhbiwVBqAqYbGNhDTNNCOxoYGBhKXSM6IOZWNGC3FwCLuxUEBRwUswAAAABJRU5ErkJggg==", "diamond": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAIVBMVEUAAAD////V//ah++hK7dks4NggxbUaqqcckZoRcnoUXlN/hNeyAAAAAXRSTlMAQObYZgAAAF1JREFUeNpjwApmzoTQnIJCE8CMiS5GWWABEWNltwVghpCQC4gx0dHFuKwKxHByNm4DM8SMTdpBjEku5eVpXUAGl3taWtkCECM8La0YxGBY4WKcBTaZa9WqBUg2AwByXRcdUQ3W3QAAAABJRU5ErkJggg==", "totem_of_undying": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAHlBMVEUAAAD9++747qXq24TRp11B5n/Fh0IAu0agWyOFQA8RGs9sAAAAAXRSTlMAQObYZgAAAGZJREFUeNpjQAIcHR0NYEazsbEFmDFZUMkSzJjiZOIJZkwMcYwEM6YWqlaCGdOcTDLBmjuTzWYADeAwmeyWkpkygYFhZpOQscdMsIEuLplgxTM6OjrBDE63tAlQRgqEwTBzJgMDAwCBcRls3IDM1wAAAABJRU5ErkJggg==", "iron_block": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAIVBMVEXy8vLs7Ozq6urm5ubg4ODc3NzW1tbRz8/BwcG5ubmxsLCiWbjLAAAAUklEQVR42mOoaC8vL6/oaGdoYGAQFDI2tmBoNgYDS4aloaGhLm5pWSApRkGgCIqUi0saSIpRUNAYXSo0xAWmSxhNKgRiIFgGWaqjo6NzxsyZMwEQ+CRmFxowEQAAAABJRU5ErkJggg==", "gold_block": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAG1BMVEX+/73//ZD/7E/+4Ej/2D71zCf5vSPTljLMjidMMDrkAAAAeklEQVR42hXLsRHCMBAEwPsf5dw5JxB0QAfMQAnUSStEhIALsF8iBj3D5msXKIz5Lp/rLmza3kueFuzrAkfOhnjRp6C4GhzNlE8dS4DxdcFhYK9oLloaMhxgYw642+jATcX42G/Gvw+X5hpuvTLE5nlQNq29TOycFOcf/6MxqUgMRiYAAAAASUVORK5CYII=", "diamond_block": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAG1BMVEX////V//ae/utw+/Bl9eNL7eY94OUVwsYOur1j/GYQAAAAeklEQVR42hXLsRHCMBAEwPsf5dw5JxB0QAfMQAnUSStEhIALsF8iBj3D5msXKIz5Lp/rLmza3kueFuzrAkfOhnjRp6C4GhzNlE8dS4DxdcFhYK9oLloaMhxgYw642+jATcX42G/Gvw+X5hpuvTLE5nlQNq29TOycFOcf/6MxqUgMRiYAAAAASUVORK5CYII=", "netherite_block": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAHlBMVEVaV1pNSU1IRUhMQUNDQEM7OTs8MjIxKSovKCkkHh+pMMstAAAAg0lEQVR42g2KMQ6DMBAEjx9koYgoz8JClBY/cGz6IOyayqR1msgfiPyDyL/NTTXaWbqScKVCbxI6GuncGXZVInYFD15kMgb9tsjy4A7bTKezuCm9SHoCk5YPo2frJaFz1umZMoxzIUkaBn2E10h5V/6IVSSGWOv3TlkxGFiotF9pn9b+rZceswrqgj4AAAAASUVORK5CYII=", "oak_planks": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAFVBMVEXCnWK4lF+vj1WfhE2WdEF+YjdnUCyo+21oAAAAcElEQVR42g3CARXDIAwFwM/DAAk1kGQCVoKDDQeAA+JfQnvvwAV4XyD9CSk5hMS8yYUxR6wTG+WLjKQ3hFtvQgwX/RCbI9aIWHOjJMWrgonMzTqSuqt6RcwRZ+xALqkiJ0DJ7WZWWONO5o6zz3+ciAdixhUFVj2uwQAAAABJRU5ErkJggg==", "bucket": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAiUlEQVQ4y7WT7QnAIAxEXcpN/O8ODuMMjuQ2liucaIip/Qo8Cmnz7IXWuT/Ke980tgdTSi3n3CmlnJgiDoIYY4c9SnFVJWhiIITQkQLKlwIyCkaJuQ80a61TVgljmIIRLo/ZtwWolYBvqApw85UAD1wJlhG0PUiBOSxjUMCvcUsgJbdO/+RnelIHlx5daQ1EbF8AAAAASUVORK5CYII="};
+const SUBJECTS = ["數學","生物","理化","地科"];
+const SCIENCE = ["生物","理化","地科"];
+const CAUSES = ["粗心","公式忘記","看錯題","真的不會","時間不夠"];
+const TIERS = [[6,50],[5,35],[4,20],[3,10]]; // 出席天數 → 獎勵
+
+/* ================= 狀態 ================= */
+let records = [];       // submissions
+let shieldUses = [];    // {week_start}
+let selSubject = "數學", selGrade = 9, selSemester = "上", selCause = null;
+let curFile = null, curHash = null, ocrScore = null, ocrDuration = null, ocrDone = false;
+
+/* ================= 日期工具（Asia/Taipei） ================= */
+function todayStr(){
+  const real=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  if(DEMO){ const d=parseDate(real); d.setDate(d.getDate()-d.getDay()+3); return fmtDate(d); } // 示範：固定在本週三
+  return real;
+}
+function parseDate(s){ const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); }
+function fmtDate(dt){
+  const p=n=>String(n).padStart(2,"0");
+  return dt.getFullYear()+"-"+p(dt.getMonth()+1)+"-"+p(dt.getDate());
+}
+function addDays(s,n){ const d=parseDate(s); d.setDate(d.getDate()+n); return fmtDate(d); }
+function weekStartOf(s){ const d=parseDate(s); d.setDate(d.getDate()-d.getDay()); return fmtDate(d); } // 週日
+function isSaturday(s){ return parseDate(s).getDay()===6; }
+
+/* ================= 資料層 ================= */
+const LS_REC="dp_records", LS_SH="dp_shields";
+async function sbFetch(path, opts){
+  opts = opts||{};
+  opts.headers = Object.assign({
+    "apikey": CONFIG.anonKey,
+        "Content-Type": "application/json"
+  }, opts.headers||{});
+  const r = await fetch(CONFIG.supabaseUrl+path, opts);
+  if(!r.ok) throw new Error("Supabase "+r.status+" "+(await r.text()));
+  return r;
+}
+
+/* ================= 示範假資料（只在 demo.html） ================= */
+function demoSeed(){
+  const ws=weekStartOf(todayStr());
+  const R=(wOff,dayOff,subject,grade,unit,score,pb)=>({
+    practice_date:addDays(ws,wOff*7+dayOff), subject, grade, unit, score,
+    duration_sec:300, error_cause:"粗心", image_hash:"demo-"+Math.random(), personal_best:!!pb});
+  records=[
+    // 兩週前：六天全勤
+    R(-2,0,"數學",9,"第1章 相似形",70), R(-2,0,"理化",9,"第1章 直線運動",80),
+    R(-2,1,"數學",9,"第1章 相似形",80), R(-2,1,"理化",9,"第1章 直線運動",90),
+    R(-2,2,"數學",9,"第2章 圓形",60),   R(-2,2,"地科",9,"第5章 水與陸地",70),
+    R(-2,3,"數學",9,"第2章 圓形",90),   R(-2,3,"生物",7,"第2章 養分",80),
+    R(-2,4,"數學",9,"第1章 相似形",70), R(-2,4,"理化",9,"第2章 力與運動",60),
+    R(-2,5,"數學",9,"第3章 推理證明與三角形的心",80), R(-2,5,"理化",9,"第2章 力與運動",80),
+    // 上週：週二中斷用復活圖騰，週五沒刷
+    R(-1,0,"數學",9,"第1章 相似形",70), R(-1,0,"理化",9,"第3章 功與能",70),
+    R(-1,1,"數學",9,"第2章 圓形",80),
+    R(-1,3,"數學",9,"第2章 圓形",90),   R(-1,3,"理化",9,"第4章 基本的靜電現象與電路",60),
+    R(-1,4,"數學",9,"第2章 圓形",60),   R(-1,4,"地科",9,"第6章 板塊運動與地球歷史",60),
+    // 本週：週日～週三連續四天
+    R(0,0,"數學",9,"第1章 相似形",60),  R(0,0,"理化",9,"第2章 力與運動",70),
+    R(0,1,"數學",9,"第1章 相似形",80),  R(0,1,"理化",9,"第2章 力與運動",90),
+    R(0,2,"數學",9,"第3章 推理證明與三角形的心",20), R(0,2,"生物",7,"第3章 生物的運輸與防禦",70),
+    R(0,3,"數學",9,"第2章 圓形",80,true), R(0,3,"地科",9,"第7章 運動中的天體",70)
+  ];
+  shieldUses=[{week_start:addDays(ws,-7)}];
+}
+
+async function loadData(){
+  if(DEMO){ demoSeed(); return; }
+  if(USE_DB){
+    const [a,b] = await Promise.all([
+      sbFetch("/rest/v1/submissions?select=*&order=created_at.asc").then(r=>r.json()),
+      sbFetch("/rest/v1/shield_uses?select=*").then(r=>r.json())
+    ]);
+    records=a; shieldUses=b;
+  }else{
+    records = JSON.parse(localStorage.getItem(LS_REC)||"[]");
+    shieldUses = JSON.parse(localStorage.getItem(LS_SH)||"[]");
+  }
+}
+function saveLocal(){ if(DEMO) return;
+  localStorage.setItem(LS_REC, JSON.stringify(records));
+  localStorage.setItem(LS_SH, JSON.stringify(shieldUses));
+}
+async function insertRecord(rec){
+  if(DEMO){ rec.id='demo'; records.push(rec); return; }
+  if(USE_DB){
+    const r = await sbFetch("/rest/v1/submissions",{method:"POST",
+      headers:{"Prefer":"return=representation"}, body:JSON.stringify(rec)});
+    const rows = await r.json(); records.push(rows[0]);
+    if(curFile){ // 截圖存 Storage（失敗不擋紀錄）
+      try{
+        const ext=(curFile.name.split(".").pop()||"png").toLowerCase().replace(/[^a-z0-9]/g,"")||"png";
+        const path=rec.practice_date+"/"+rec.image_hash+"."+ext;
+        await fetch(CONFIG.supabaseUrl+"/storage/v1/object/screenshots/"+path,{
+          method:"POST",
+          headers:{"apikey":CONFIG.anonKey,
+                   "Content-Type":curFile.type||"image/png","x-upsert":"true"},
+          body:curFile});
+      }catch(e){ console.warn("screenshot upload failed",e); }
+    }
+  }else{
+    rec.id = "local-"+Date.now(); rec.created_at = new Date().toISOString();
+    records.push(rec); saveLocal();
+  }
+}
+async function insertShield(weekStart){
+  if(DEMO){ shieldUses.push({week_start:weekStart}); return; }
+  if(USE_DB){
+    await sbFetch("/rest/v1/shield_uses",{method:"POST",body:JSON.stringify({week_start:weekStart})});
+  }
+  shieldUses.push({week_start:weekStart});
+  if(!USE_DB) saveLocal();
+}
+
+/* ================= 計點 ================= */
+function slotOf(subject){ return subject==="數學" ? "math" : "sci"; }
+function dayRecords(date){ return records.filter(r=>r.practice_date===date); }
+function weekDates(weekStart){ return [0,1,2,3,4,5].map(i=>addDays(weekStart,i)); } // 週日~週五
+function attendanceOfWeek(weekStart){
+  let n=0;
+  for(const d of weekDates(weekStart)) if(dayRecords(d).length) n++;
+  if(shieldUses.some(s=>s.week_start===weekStart)) n=Math.min(6,n+1);
+  return n;
+}
+function tierBonus(att){ for(const [d,p] of TIERS) if(att>=d) return p; return 0; }
+function pointsForWeek(weekStart){
+  let pts=0; const detail=[];
+  for(const d of weekDates(weekStart)){
+    const recs=dayRecords(d); if(!recs.length) continue;
+    const slots={};
+    for(const r of recs){
+      const s=slotOf(r.subject);
+      if(!slots[s] || r.score>slots[s]) slots[s]=r.score; // 以該格最佳分計
+    }
+    const n=Object.keys(slots).length;
+    let dayPts = n===2 ? 25 : 10;
+    for(const s in slots){
+      if(slots[s]>=90) dayPts+=5;
+      else if(slots[s]<30) dayPts-=5;
+    }
+    pts+=dayPts; detail.push(d.slice(5)+" +"+dayPts);
+  }
+  const pb = records.filter(r=>weekStartOf(r.practice_date)===weekStart && r.personal_best && !isSaturday(r.practice_date)).length;
+  if(pb){ pts+=pb*5; detail.push("個人最佳 ×"+pb+" +"+(pb*5)); }
+  const att=attendanceOfWeek(weekStart), tb=tierBonus(att);
+  if(tb){ pts+=tb; detail.push("出席 "+att+" 天獎勵 +"+tb); }
+  if(shieldUses.some(s=>s.week_start===weekStart)){ pts-=20; detail.push("復活圖騰 −20"); }
+  return {pts, detail, att};
+}
+function protectedDates(){
+  const today=todayStr(), set=new Set();
+  for(const su of shieldUses){
+    for(const d of weekDates(su.week_start)){
+      if(!dayRecords(d).length && d<today){ set.add(d); break; }
+    }
+  }
+  return set;
+}
+function currentStreak(){
+  const today=todayStr(), prot=protectedDates();
+  let streak=0, d=today;
+  for(let i=0;i<400;i++){
+    if(!isSaturday(d)){
+      if(dayRecords(d).length || prot.has(d)) streak++;
+      else if(d!==today) break;
+    }
+    d=addDays(d,-1);
+  }
+  return streak;
+}
+function totalPoints(){
+  const weeks=new Set(records.map(r=>weekStartOf(r.practice_date)));
+  shieldUses.forEach(s=>weeks.add(s.week_start));
+  let t=0; weeks.forEach(w=>{ t+=pointsForWeek(w).pts; });
+  return t;
+}
+
+/* ================= 畫面 ================= */
+const $=id=>document.getElementById(id);
+function render(){
+  const today=todayStr(), ws=weekStartOf(today);
+  const wk=pointsForWeek(ws), total=totalPoints();
+  $("weekPts").textContent=wk.pts;
+  $("totalPts").textContent=total;
+  $("attendTxt").textContent=wk.att+"/6";
+  const pct=Math.round(wk.att/6*100);
+  $("weekBar").style.width=pct+"%";
+  $("weekBarText").textContent="出席 "+wk.att+" / 6 天";
+  const next=TIERS.slice().reverse().find(([d])=>wk.att<d);
+  $("tierNote").textContent = wk.att>=6 ? "本週六天全勤達成！"
+    : next ? ("再出席 "+(next[0]-wk.att)+" 天，出席獎勵升到 +"+next[1]+"pt（目前 +"+tierBonus(wk.att)+"pt）")
+    : "";
+  // 週曆格
+  const names=["日","一","二","三","四","五"];
+  const shieldUsed=shieldUses.some(s=>s.week_start===ws);
+  let missedPast=false;
+  let totemShown=false;
+  $("weekDays").innerHTML=weekDates(ws).map((d,i)=>{
+    const has=dayRecords(d).length>0;
+    let cls="day", label=names[i];
+    if(has){ cls+=" done"; label+=" ✓"; }
+    else if(d<today){ missedPast=true;
+      if(shieldUsed && !totemShown){ cls+=" shielded"; totemShown=true;
+        label+=' <img class="tex" src="'+TEX.totem_of_undying+'" title="復活圖騰">'; }
+      else { cls+=" missed"; label+=" ✗"; } }
+    if(d===today) cls+=" today";
+    return '<div class="'+cls+'">週'+label+'</div>';
+  }).join("");
+  // 復活圖騰：只有出席中斷時才顯示
+  const btn=$("shieldBtn");
+  if(missedPast && !shieldUsed){
+    btn.style.display="block";
+    btn.disabled = total<20;
+    btn.innerHTML = '<img class="tex" src="'+TEX.totem_of_undying+'">'
+      + (total<20 ? "復活圖騰需要 20pt（目前 "+total+"pt）" : "使用復活圖騰 −20pt");
+  }else btn.style.display="none";
+  const streak=currentStreak(), sb=$("streakBox");
+  if(streak>=2){
+    sb.className="streak on";
+    let flames="";
+    for(let i=0;i<Math.min(streak,7);i++)
+      flames+='<span class="flame" style="animation-delay:'+(i*0.11)+'s;height:'+(22+((i*7)%9))+'px"></span>';
+    let embers="";
+    for(let i=0;i<5;i++) embers+='<span class="ember" style="animation-delay:'+(i*0.28)+'s"></span>';
+    sb.innerHTML='<span class="flames">'+flames+embers+'</span><span>🔥 連續 '+streak+' 天，保持下去！</span>';
+  }else{
+    sb.className="streak";
+    sb.innerHTML='<span class="flames"><span class="flame grey"></span></span><span>'
+      +(streak===1?"連續 1 天，明天再完成就點火":"今天完成一科，開始連續紀錄")+"</span>";
+  }
+  renderCalendar(); renderBucket(total); renderMastery();
+}
+function renderCalendar(){
+  const today=todayStr(), t=parseDate(today);
+  const y=t.getFullYear(), m=t.getMonth();
+  $("calTitle").textContent=y+" 年 "+(m+1)+" 月月曆";
+  const first=new Date(y,m,1), startOffset=first.getDay();
+  const daysInMonth=new Date(y,m+1,0).getDate();
+  let html=["日","一","二","三","四","五","六"].map(d=>'<div class="h">'+d+"</div>").join("");
+  for(let i=0;i<startOffset;i++) html+='<div class="c" style="visibility:hidden"></div>';
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=fmtDate(new Date(y,m,d)), recs=dayRecords(ds);
+    const math=recs.some(r=>r.subject==="數學"), sci=recs.some(r=>SCIENCE.includes(r.subject));
+    let inner='<span class="d">'+d+"</span>";
+    if(protectedDates().has(ds))
+      inner+=' <img class="tex" src="'+TEX.totem_of_undying+'" title="復活圖騰保護">';
+    inner+='<div class="blocks"><span class="blk'+(math?" math":"")+'"></span>'
+      +'<span class="blk'+(sci?" sci":"")+'"></span></div>';
+    html+='<div class="c'+(ds===today?" today":"")+(isSaturday(ds)?" sat":"")+'">'+inner+"</div>";
+  }
+  $("calendar").innerHTML=html;
+}
+function renderBucket(total){
+  const diamonds=new Set(records.filter(r=>r.score>=90 && !isSaturday(r.practice_date))
+    .map(r=>r.practice_date+"|"+slotOf(r.subject))).size;
+  const weeks=new Set(records.map(r=>weekStartOf(r.practice_date)));
+  let netherite=0; weeks.forEach(w=>{ if(attendanceOfWeek(w)>=6) netherite++; });
+  const gold=Math.floor(Math.max(total,0)/50), iron=Math.floor((Math.max(total,0)%50)/10);
+  const items=[["netherite_block",netherite],["gold_block",gold],
+               ["iron_ingot",iron],["diamond",diamonds]];
+  const stacks=[];
+  for(const [k,n] of items){
+    let left=n;
+    while(left>0){ const take=Math.min(64,left); stacks.push([k,take]); left-=take; }
+  }
+  const slotCount=Math.max(27, Math.ceil(stacks.length/9)*9);
+  let html="";
+  for(let i=0;i<slotCount;i++){
+    if(i<stacks.length){
+      const [k,n]=stacks[i];
+      html+='<div class="slot"><img src="'+TEX[k]+'">'
+        +(n>1?'<span class="cnt">'+n+"</span>":"")+"</div>";
+    }else html+='<div class="slot"></div>';
+  }
+  $("chestSlots").innerHTML=html;
+  const totemUsed=shieldUses.some(su=>su.week_start===weekStartOf(todayStr()));
+  let hot='<div class="slot'+(totemUsed?" used":"")+'"><img src="'+TEX.totem_of_undying+'">'
+    +(totemUsed?"":'<span class="cnt">1</span>')+"</div>";
+  for(let i=1;i<9;i++) hot+='<div class="slot"></div>';
+  $("hotbarSlots").innerHTML=hot;
+  const li=(k,name,n,note)=>'<span class="li"><img src="'+TEX[k]+'">'+name+" × "+n+"<small>（"+note+"）</small></span>";
+  $("bucketLegend").innerHTML=
+    li("iron_ingot","鐵錠",iron,"每 10pt")+
+    li("gold_block","金方塊",gold,"每 50pt")+
+    li("diamond","鑽石",diamonds,"單科 90 分以上")+
+    li("netherite_block","獄髓方塊",netherite,"六天全勤一週一塊")+
+    li("totem_of_undying","復活圖騰",totemUsed?0:1,totemUsed?"本週已使用":"本週可用，快捷欄");
+  $("bucketNote").textContent="累積點數 "+total+"pt（全部週次合計）";
+}
+function renderMastery(){
+  let html="";
+  for(const subj of SUBJECTS){
+    html+="<h3 style='margin:18px 0 8px'>"+subj+"</h3>";
+    for(const g of VALID_GRADES[subj]){
+      for(const sem of ["上","下"]){
+        html+="<div class='detail' style='margin:8px 0 6px'>"+g+" 年級"+sem+"學期</div><div class='units'>";
+        for(const unit of UNITS[subj][g][sem]){
+          const recs=records.filter(r=>r.subject===subj && r.grade===g && r.unit===unit);
+          let cls="m0", info="未練習";
+          if(recs.length){
+            const avg=Math.round(recs.reduce((a,r)=>a+r.score,0)/recs.length);
+            cls = avg<40?"m1":avg<60?"m2":avg<75?"m3":(avg>=90&&recs.length>=3)?"m5":"m4";
+            info="平均 "+avg+" 分 · 練 "+recs.length+" 次";
+          }
+          html+='<div class="unit '+cls+'">'+unit+"<small>"+info+"</small></div>";
+        }
+        html+="</div>";
+      }
+    }
+  }
+  $("mastery").innerHTML=html;
+}
+
+/* ================= 特效 ================= */
+function particles(colors){
+  for(let i=0;i<60;i++){
+    const p=document.createElement("div"); p.className="particle";
+    p.style.background=colors[i%colors.length];
+    p.style.left=(30+Math.random()*40)+"vw"; p.style.top="45vh";
+    document.body.appendChild(p);
+    const dx=(Math.random()-0.5)*420, dy=-(120+Math.random()*320);
+    p.animate([
+      {transform:"translate(0,0) rotate(0deg)",opacity:1},
+      {transform:"translate("+dx+"px,"+(dy+520)+"px) rotate("+(Math.random()*540)+"deg)",opacity:0}
+    ],{duration:1300+Math.random()*700,easing:"cubic-bezier(.2,.8,.4,1)"}).onfinish=()=>p.remove();
+  }
+}
+function bigFx(text){
+  $("bigfxBox").textContent=text; $("bigfx").style.display="flex";
+  setTimeout(()=>$("bigfx").style.display="none",2200);
+}
+
+/* ================= 上傳與 OCR ================= */
+function hashFile(file){
+  return file.arrayBuffer().then(buf=>{
+    const b=new Uint8Array(buf); let h1=0x811c9dc5,h2=5381;
+    for(let i=0;i<b.length;i++){ h1^=b[i]; h1=Math.imul(h1,0x01000193); h2=((h2<<5)+h2+b[i])|0; }
+    return (h1>>>0).toString(16)+"-"+(h2>>>0).toString(16)+"-"+b.length;
+  });
+}
+function parseOcr(text){
+  const t=text.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/\s+/g," ");
+  let duration=null, score=null;
+  const dm=t.match(/作答時間[^0-9]*(\d+)\s*分\s*(\d+)\s*秒/) || t.match(/(\d+)\s*分\s*(\d+)\s*秒/);
+  let rest=t;
+  if(dm){ duration=Number(dm[1])*60+Number(dm[2]); rest=t.replace(dm[0]," "); }
+  const sm=rest.match(/(\d{1,3})\s*分/);
+  if(sm && Number(sm[1])<=100) score=Number(sm[1]);
+  if(score===null){ // 找獨立的大數字行
+    const nums=(rest.match(/\b(\d{1,3})\b/g)||[]).map(Number).filter(n=>n<=100);
+    if(nums.length) score=Math.max(...nums);
+  }
+  return {score,duration};
+}
+async function handleFile(file){
+  if(!file) return;
+  curFile=file; ocrScore=null; ocrDuration=null; ocrDone=false;
+  $("preview").src=URL.createObjectURL(file); $("preview").style.display="block";
+  $("detected").style.display="none"; $("fallback").style.display="none";
+  $("submitMsg").textContent=""; $("settleDetail").textContent="";
+  curHash=await hashFile(file);
+  const today=todayStr();
+  if(records.some(r=>r.image_hash===curHash && r.practice_date===today)){
+    $("ocrMsg").className="msg err";
+    $("ocrMsg").textContent="這張截圖今天已經上傳過了，換一張新的吧。";
+    updateSubmitState(); return;
+  }
+  $("ocrMsg").className="msg"; $("ocrMsg").textContent="辨識截圖中…";
+  try{
+    const {data}=await Tesseract.recognize(file,"chi_tra+eng",{
+      logger:m=>{ if(m.status==="recognizing text")
+        $("ocrMsg").textContent="辨識截圖中… "+Math.round(m.progress*100)+"%"; }
+    });
+    const parsed=parseOcr(data.text||"");
+    ocrScore=parsed.score; ocrDuration=parsed.duration; ocrDone=true;
+    if(ocrScore!==null && ocrDuration!==null){
+      $("ocrMsg").textContent="";
+      $("detected").style.display="block";
+      $("detected").innerHTML="辨識結果：<b>"+ocrScore+" 分</b> · 作答時間 <b>"+
+        Math.floor(ocrDuration/60)+" 分 "+(ocrDuration%60)+" 秒</b>，確認無誤就送出。";
+    }else{
+      $("ocrMsg").className="msg err";
+      $("ocrMsg").textContent="截圖辨識不完整，請手動填分數和作答時間。";
+      $("fallback").style.display="flex";
+      if(ocrScore!==null) $("fbScore").value=ocrScore;
+      if(ocrDuration!==null) $("fbMin").value=(ocrDuration/60).toFixed(1);
+    }
+  }catch(e){
+    ocrDone=true;
+    $("ocrMsg").className="msg err";
+    $("ocrMsg").textContent="截圖辨識失敗，請手動填分數和作答時間。";
+    $("fallback").style.display="flex";
+  }
+  updateSubmitState();
+}
+function currentScoreDuration(){
+  if(ocrScore!==null && ocrDuration!==null) return {score:ocrScore,duration:ocrDuration};
+  const s=Number($("fbScore").value), m=Number($("fbMin").value);
+  if($("fbScore").value!=="" && $("fbMin").value!=="" && s>=0 && s<=100 && m>0)
+    return {score:s,duration:Math.round(m*60)};
+  return null;
+}
+function updateSubmitState(){
+  $("submitBtn").disabled = !(curFile && ocrDone && selCause && currentScoreDuration());
+}
+async function submit(){
+  const sd=currentScoreDuration(); if(!sd) return;
+  const today=todayStr(), msg=$("submitMsg");
+  if(sd.duration<=180){
+    msg.className="msg err";
+    msg.textContent="作答時間要超過 3 分鐘才算完成喔，這次是 "+
+      Math.floor(sd.duration/60)+" 分 "+(sd.duration%60)+" 秒，認真寫完再上傳。";
+    return;
+  }
+  if(records.some(r=>r.image_hash===curHash && r.practice_date===today)){
+    msg.className="msg err"; msg.textContent="這張截圖今天已經上傳過了。"; return;
+  }
+  // 個人最佳：同科目+單元超過歷史最佳 10 分以上，每週最多 2 次
+  const ws=weekStartOf(today);
+  const prev=records.filter(r=>r.subject===selSubject && r.unit===$("unitSel").value);
+  const prevBest=prev.length?Math.max(...prev.map(r=>r.score)):null;
+  const pbThisWeek=records.filter(r=>weekStartOf(r.practice_date)===ws && r.personal_best).length;
+  const isPB = prevBest!==null && sd.score>=prevBest+10 && pbThisWeek<2 && !isSaturday(today);
+  const beforeAtt=attendanceOfWeek(ws);
+  const rec={
+    practice_date:today, subject:selSubject, grade:selGrade, unit:$("unitSel").value,
+    score:sd.score, duration_sec:sd.duration, error_cause:selCause,
+    image_hash:curHash, personal_best:isPB
+  };
+  $("submitBtn").disabled=true;
+  try{ await insertRecord(rec); }
+  catch(e){
+    msg.className="msg err"; msg.textContent="送出失敗，請再試一次。"; console.error(e);
+    updateSubmitState(); return;
+  }
+  render();
+  const wk=pointsForWeek(ws);
+  if(isSaturday(today)){
+    msg.className="msg ok";
+    msg.textContent="紀錄好了！週六是上課日，這筆不計點數，但會進精熟地圖。";
+  }else{
+    msg.className="msg ok";
+    msg.textContent="完成！"+selSubject+" "+sd.score+" 分已記錄。";
+    if(isPB) msg.textContent+=" 個人最佳突破 +5pt！";
+    $("settleDetail").textContent="本週結算："+wk.detail.join(" · ")+"（本週共 "+wk.pts+"pt）";
+    particles(sd.score>=90?["#5ee7e0","#a7fff8","#f7c948"]:["#7ac74f","#f7c948","#d8d8d8"]);
+    if(sd.score>=90){ $("bigfxBox").innerHTML='<img class="tex" style="width:96px;height:96px" src="'+TEX.diamond+'"><div>90 分以上！鑽石 +5pt</div>'; $("bigfx").style.display="flex"; setTimeout(()=>$("bigfx").style.display="none",2200); }
+    else if(beforeAtt<6 && attendanceOfWeek(ws)>=6){ $("bigfxBox").innerHTML='<img class="tex" style="width:96px;height:96px" src="'+TEX.netherite_block+'"><div>六天全勤！獄髓方塊入手</div>'; $("bigfx").style.display="flex"; setTimeout(()=>$("bigfx").style.display="none",2200); }
+  }
+  // 重置上傳區
+  curFile=null; curHash=null; ocrScore=null; ocrDuration=null; ocrDone=false; selCause=null;
+  $("preview").style.display="none"; $("detected").style.display="none";
+  $("fallback").style.display="none"; $("fbScore").value=""; $("fbMin").value="";
+  document.querySelectorAll("#causeChips .chip").forEach(c=>c.classList.remove("sel"));
+  updateSubmitState();
+}
+
+/* ================= 初始化 ================= */
+function chipGroup(elId, values, getSel, setSel){
+  const el=$(elId);
+  el.innerHTML=values.map(v=>'<button class="chip" data-v="'+v+'">'+v+"</button>").join("");
+  el.querySelectorAll(".chip").forEach(c=>{
+    if(String(getSel())===c.dataset.v) c.classList.add("sel");
+    c.onclick=()=>{ setSel(isNaN(Number(c.dataset.v))?c.dataset.v:Number(c.dataset.v));
+      el.querySelectorAll(".chip").forEach(x=>x.classList.toggle("sel",x===c)); };
+  });
+}
+function fillUnits(){
+  $("unitSel").innerHTML=UNITS[selSubject][selGrade][selSemester]
+    .map(u=>'<option value="'+u+'">'+u+"</option>").join("");
+}
+function fillGrades(){
+  if(!VALID_GRADES[selSubject].includes(selGrade)) selGrade=VALID_GRADES[selSubject][0];
+  chipGroup("gradeChips",VALID_GRADES[selSubject],()=>selGrade,v=>{selGrade=v;fillUnits();});
+  document.querySelectorAll("#gradeChips .chip").forEach(c=>c.textContent=c.dataset.v+" 年級");
+}
+async function init(){
+  if(DEMO) $("demoBanner").style.display="block";
+  $("modeNote").textContent = DEMO ? "示範模式：假資料，不會存檔"
+    : USE_DB ? "資料同步中（Supabase）" : "本機測試模式（資料存在這台裝置）";
+  chipGroup("subjectChips",SUBJECTS,()=>selSubject,v=>{selSubject=v;fillGrades();fillUnits();});
+  fillGrades();
+  chipGroup("semesterChips",["上","下"],()=>selSemester,v=>{selSemester=v;fillUnits();});
+  document.querySelectorAll("#semesterChips .chip").forEach(c=>c.textContent=c.dataset.v+"學期");
+  chipGroup("causeChips",CAUSES,()=>selCause,v=>{selCause=v;updateSubmitState();});
+  fillUnits();
+  const drop=$("drop"), fi=$("fileInput");
+  drop.onclick=()=>fi.click();
+  fi.onchange=()=>handleFile(fi.files[0]);
+  ["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+  ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+  drop.addEventListener("drop",e=>handleFile(e.dataTransfer.files[0]));
+  $("fbScore").oninput=updateSubmitState; $("fbMin").oninput=updateSubmitState;
+  $("submitBtn").onclick=submit;
+  $("shieldBtn").onclick=async()=>{
+    const ws=weekStartOf(todayStr());
+    if(!confirm("花 20pt 使用復活圖騰，保護一天出席？")) return;
+    try{ await insertShield(ws); render(); particles(["#f7c948","#7ac74f","#cfe0ff"]);
+      $("bigfxBox").innerHTML='<img class="tex" style="width:96px;height:96px" src="'+TEX.totem_of_undying+'"><div>復活圖騰啟動，出席保住了</div>';
+      $("bigfx").style.display="flex"; setTimeout(()=>$("bigfx").style.display="none",2200); }
+    catch(e){ alert("復活圖騰使用失敗，請再試一次。"); console.error(e); }
+  };
+  document.querySelectorAll("nav.tabs button").forEach(b=>{
+    b.onclick=()=>{
+      document.querySelectorAll("nav.tabs button").forEach(x=>x.classList.toggle("sel",x===b));
+      document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("sel",s.id===b.dataset.tab));
+      window.scrollTo(0,0);
+    };
+  });
+  try{ await loadData(); }
+  catch(e){ console.error(e); $("modeNote").textContent="資料載入失敗，請檢查網路後重新整理"; }
+  render();
+}
+init();
+</script>
+</body>
+</html>
